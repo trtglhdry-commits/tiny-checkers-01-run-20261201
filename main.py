@@ -4,7 +4,7 @@ import json,os,sys,urllib.request as u
 F="abcdefgh"
 D=[(-1,-1),(1,-1),(-1,1),(1,1)]
 N=0;T={};H={};K={}
-NB=6000
+NB=16000
 class X(Exception):pass
 def post(p,b):
  q=u.Request(E+p,data=json.dumps(b).encode(),headers={"content-type":"application/json"})
@@ -18,18 +18,16 @@ def ix(s):
 def nb(i,df,dr):
  r=i//4;f=2*(i%4)+r%2;f+=df;r+=dr
  if 0<=f<8 and 0<=r<8:return r*4+(f//2 if r%2==0 else (f-1)//2)
+G=[[(nb(i,a,b),nb(i,2*a,2*b))for a,b in D]for i in range(32)]
 def jp(b,i,p,pa,ca):
  o=[]
- for df,dr in D:
-  if p.islower() and dr!=(1 if p=='b' else -1):continue
-  j=nb(i,df,dr)
-  if j is None:continue
-  k=nb(j,df,dr)
-  if k is not None and b[j]!='.' and b[j].lower()!=p.lower() and b[k]=='.' and j not in ca:
-   n=list(b);n[i]='.';n[j]='.';n[k]=p;n=''.join(n)
-   if p.islower() and k//4==(7 if p=='b' else 0):o.append((pa+(k,),ca+(j,)))
-   else:
-    r=jp(n,k,p,pa+(k,),ca+(j,));o+=r if r else [(pa+(k,),ca+(j,))]
+ for j,k in G[i]:
+  if k is None or p.islower() and (k//4-i//4)!=(2 if p=='b' else -2):continue
+  if b[j]=='.' or b[j].lower()==p.lower() or b[k]!='.' or j in ca:continue
+  n=list(b);n[i]='.';n[j]='.';n[k]=p;n=''.join(n)
+  if p.islower() and k//4==(7 if p=='b' else 0):o.append((pa+(k,),ca+(j,)))
+  else:
+   r=jp(n,k,p,pa+(k,),ca+(j,));o+=r if r else [(pa+(k,),ca+(j,))]
  return o
 def gen(b,s):
  c=[]
@@ -39,10 +37,8 @@ def gen(b,s):
  q=[]
  for i,p in enumerate(b):
   if p!='.' and p.lower()==s:
-   for df,dr in D:
-    if p.isupper() or dr==(1 if s=='b' else -1):
-     j=nb(i,df,dr)
-     if j is not None and b[j]=='.':q.append(((i,j),()))
+   for j,k in G[i]:
+    if j is not None and b[j]=='.' and (p.isupper() or (j//4-i//4)==(1 if s=='b' else -1)):q.append(((i,j),()))
  return q
 def ap(b,m):
  q=list(b);v=q[m[0][0]];q[m[0][0]]='.'
@@ -50,13 +46,14 @@ def ap(b,m):
  q[m[0][-1]]=v.upper() if v.islower() and m[0][-1]//4==(7 if v=='b' else 0) else v
  return ''.join(q)
 def ev(b,s):
- t=0
+ t=0;n=0
  for i,p in enumerate(b):
   if p!='.':
+   n+=1;r=i//4;f=2*(i%4)+r%2
    v=100 if p.islower() else 280
-   a=(i//4)*5 if p=='b' else (7-i//4)*5 if p=='w' else 0
+   a=(r*5 if p=='b' else (7-r)*5 if p=='w' else 0)+(6 if 2<r<5 and 2<f<5 else 0)+(4 if (p=='b' and r==0) or (p=='w' and r==7) else 0)
    t+=(v+a) if p.lower()=='b' else -(v+a)
- return t if s=='b' else -t
+ return (t*(172-3*n)//100) if s=='b' else -(t*(172-3*n)//100)
 def ng(b,s,d,a,be):
  global N;N+=1
  if N>NB:raise X
@@ -86,12 +83,12 @@ def ch(pos,legal):
  T.clear();H.clear();K.clear()
  b=pos.split()[0];s=b[ix(legal[0][:2])].lower()
  ms=[(tomv(mv),mv) for mv in legal];best=ms[0][1]
- for d in range(1,9):
-  N=0
+ N=0
+ for d in range(1,10):
   try:
    bv=-10**9;bb=best
-   for m,mv in sorted(ms,key=lambda z:(-len(z[0][1]),-H.get((z[0][0][0],z[0][0][-1]),0))):
-    v=-ng(ap(b,m),'w' if s=='b' else 'b',d-1,-10**9,10**9)
+   for m,mv in sorted(ms,key=lambda z:(z[1]!=best,-len(z[0][1]),-H.get((z[0][0][0],z[0][0][-1]),0))):
+    v=-ng(ap(b,m),'w' if s=='b' else 'b',d-1,-10**9,-bv)
     if v>bv:bv=v;bb=mv
    best=bb
   except X:break
